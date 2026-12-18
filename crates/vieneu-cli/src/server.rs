@@ -15,7 +15,7 @@ use axum::{
     extract::{DefaultBodyLimit, Multipart, Path as AxumPath, Request, State},
     http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::{Html, IntoResponse, Response},
     routing::{get, post},
 };
 use base64::Engine as _;
@@ -826,7 +826,7 @@ async fn cors_and_auth_middleware(
         return with_cors_headers(StatusCode::NO_CONTENT.into_response());
     }
     let path = req.uri().path();
-    if path != "/health" {
+    if !matches!(path, "/health" | "/" | "/index.html") {
         if let Some(ref expected) = state.api_key {
             let provided = req
                 .headers()
@@ -870,6 +870,12 @@ fn with_cors_headers(mut resp: Response) -> Response {
 // ============================================================================
 // Route Handlers
 // ============================================================================
+
+const UI_HTML: &str = include_str!("ui.html");
+
+async fn handle_ui() -> Html<&'static str> {
+    Html(UI_HTML)
+}
 
 async fn handle_health(State(state): State<ApiState>) -> impl IntoResponse {
     let custom_count = list_custom_voices(&state.home).len();
@@ -1647,6 +1653,8 @@ async fn handle_g2p(State(state): State<ApiState>, Json(req): Json<G2pRequest>) 
 
 fn build_router(state: ApiState) -> Router {
     Router::new()
+        .route("/", get(handle_ui))
+        .route("/index.html", get(handle_ui))
         .route("/health", get(handle_health))
         .route("/v1/models", get(handle_models))
         .route("/v1/models/unload", post(handle_models_unload))
@@ -1712,6 +1720,7 @@ pub async fn run_http_server(cfg: ServerConfig) -> Result<(), String> {
         env!("CARGO_PKG_VERSION"),
         addr
     );
+    println!("  Web UI  : http://{}/", addr);
     println!(
         "  Model   : {} ({}) | load={} ms",
         meta.model_name, meta.backend_label, load_ms
@@ -1734,7 +1743,7 @@ pub async fn run_http_server(cfg: ServerConfig) -> Result<(), String> {
             "none (open)"
         }
     );
-    println!("  Routes  : GET /health, GET /v1/models, POST /v1/models/unload, GET /v1/voices, GET|DELETE /v1/voices/{{id}}, POST /v1/voices/clone, POST /v1/audio/speech, POST /v1/audio/clone, POST /v1/g2p");
+    println!("  Routes  : GET /, GET /health, GET /v1/models, POST /v1/models/unload, GET /v1/voices, GET|DELETE /v1/voices/{{id}}, POST /v1/voices/clone, POST /v1/audio/speech, POST /v1/audio/clone, POST /v1/g2p");
 
     axum::serve(listener, app)
         .with_graceful_shutdown(async {
@@ -1851,6 +1860,36 @@ mod tests {
         let val: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(val["object"], "list");
         assert!(val["data"].as_array().unwrap().len() >= 4);
+    }
+
+    #[tokio::test]
+    async fn test_http_router_serves_web_ui_even_with_api_key() {
+        use axum::body::to_bytes;
+        use tower::ServiceExt;
+
+        let app = build_router(mock_state(Some("secret-token".to_string())));
+
+        for uri in ["/", "/index.html"] {
+            let resp = app
+                .clone()
+                .oneshot(HttpRequest::builder().uri(uri).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK, "expected 200 for {uri}");
+            let ct = resp
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            assert!(
+                ct.starts_with("text/html"),
+                "expected text/html content-type for {uri}, got {ct}"
+            );
+            let body = to_bytes(resp.into_body(), 1024 * 512).await.unwrap();
+            let html = std::str::from_utf8(&body).unwrap();
+            assert!(html.contains("VieNeu-TTS"));
+            assert!(html.contains("/v1/voices"));
+        }
     }
 
     #[tokio::test]

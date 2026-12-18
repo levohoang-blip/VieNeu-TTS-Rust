@@ -27,7 +27,7 @@ CÁCH DÙNG:
   vieneu <lệnh> [tuỳ chọn]
 
 CÁC LỆNH:
-  serve      Khởi chạy HTTP API Server chuẩn OpenAI (/v1/audio/speech, streaming, voice clone)
+  serve      Khởi chạy Web UI & HTTP API Server chuẩn OpenAI (http://127.0.0.1:8080)
   download   Tải model từ HuggingFace + sea_g2p.bin + ONNX Runtime (v1.31.1 / macOS Intel v1.23.2) (không cần Python)
   info       Kiểm tra đường dẫn home, ONNX Runtime CUDA GPU và trạng thái model
   voices     Liệt kê 25 giọng có sẵn (hỗ trợ lọc --region/--gender/--style/--json) & giọng clone đã lưu
