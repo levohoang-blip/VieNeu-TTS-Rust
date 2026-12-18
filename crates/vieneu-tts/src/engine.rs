@@ -20,7 +20,7 @@ use fancy_regex::Regex as FancyRegex;
 use flate2::read::{DeflateDecoder, GzDecoder};
 use futures_util::StreamExt;
 use ort::{
-    session::{Session, SessionInputValue, builder::GraphOptimizationLevel},
+    session::{Session, SessionInputValue, builder::{AutoDevicePolicy, GraphOptimizationLevel}},
     value::{DynValue, Tensor},
 };
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -2436,6 +2436,8 @@ fn build_voice_ort_session(
     let env = get_ort_env(root)?;
     let mut builder = Session::builder(env)
         .map_err(|e| format!("Không tạo được ONNX SessionBuilder: {e}"))?
+        .with_auto_device(AutoDevicePolicy::PreferCPU)
+        .map_err(|e| format!("Không cấu hình được auto_device ONNX: {e}"))?
         .with_optimization_level(GraphOptimizationLevel::Level3)
         .map_err(|e| format!("Không cấu hình được opt level ONNX: {e}"))?
         .with_inter_threads(1)

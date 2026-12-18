@@ -5,7 +5,7 @@
 use ort::{
     environment::Environment,
     ep::{self, ExecutionProvider as _},
-    session::Session,
+    session::{Session, builder::AutoDevicePolicy},
     value::Tensor,
 };
 use rustfft::{FftPlanner, num_complex::Complex};
@@ -357,6 +357,8 @@ pub fn build_ort_session_device(
     }
     let session = Session::builder(env)
         .map_err(|e| format!("Không tạo được ONNX SessionBuilder: {e}"))?
+        .with_auto_device(AutoDevicePolicy::PreferCPU)
+        .map_err(|e| format!("Không cấu hình được auto_device ONNX: {e}"))?
         .with_intra_threads(threads)
         .map_err(|e| format!("Không cấu hình được số luồng ONNX: {e}"))?
         .commit_from_file(model_path)
@@ -562,6 +564,8 @@ pub fn detect_music_prob_16k_sync(home: &Path, audio_16k: &[f32]) -> Option<f32>
 
     let env = get_ort_env(home).ok()?;
     let mut session = Session::builder(env)
+        .ok()?
+        .with_auto_device(AutoDevicePolicy::PreferCPU)
         .ok()?
         .with_intra_threads(cpu_threads())
         .ok()?
