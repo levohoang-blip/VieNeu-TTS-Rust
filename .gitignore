@@ -22,3 +22,6 @@
 *.tmp
 *.dl.tmp
 *.download
+
+# macOS Finder metadata
+.DS_Store

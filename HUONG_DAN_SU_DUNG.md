@@ -553,22 +553,47 @@ VIENEU_MODEL=enhanced ./target/release/vieneu speak -v hai_dang -t "Xin chào" -
 
 ---
 
-## 11. Ghi chú phát triển (trạng thái git lúc kiểm tra)
+## 11. Ghi chú phát triển
+
+### 11.1. File `.DS_Store` của macOS (đã xử lý)
+
+`.DS_Store` là file ẩn do **Finder** tự tạo trong mọi thư mục được mở bằng Finder (chứa vị trí icon, chế độ xem, kích thước cửa sổ...). File này là nhị phân và bị Finder ghi lại liên tục, nên nếu bị git theo dõi thì `git status` luôn báo `M .DS_Store` dù bạn không sửa gì — **không phải lỗi build/code**, chỉ là "nhiễu" của hệ điều hành.
+
+Repo này trước đây vẫn **tracked** `.DS_Store` và `crates/.DS_Store` (và `.gitignore` không có `.DS_Store`), nên các commit "chore: remove DS_Store" chỉ sửa nội dung file (`Bin 8196 -> 8196 bytes`) chứ chưa thực sự bỏ theo dõi. Đã sửa bằng:
+
+```bash
+git rm --cached .DS_Store crates/.DS_Store   # bỏ khỏi git index, vẫn giữ file trên đĩa
+# thêm ".DS_Store" vào .gitignore (đã có trong repo)
+```
+
+> Nếu chạy `git rm .DS_Store` (không có `--cached`) khi file đang bị Finder sửa, git báo:
+> `error: the following file has local modifications: .DS_Store (use --cached to keep the file, or -f to force removal)` — hãy dùng `--cached`.
+
+Kiểm tra lại:
+
+```bash
+git ls-files | grep -i ds_store              # phải rỗng (không còn tracked)
+git check-ignore -v .DS_Store crates/.DS_Store   # → .gitignore:27:.DS_Store
+git status --short                           # sẽ thấy: D  .DS_Store / D  crates/.DS_Store / M .gitignore
+git commit -m "chore: stop tracking macOS .DS_Store files"
+```
+
+Tuỳ chọn áp dụng cho **mọi repo** trên máy:
+
+```bash
+echo ".DS_Store" >> ~/.gitignore_global
+git config --global core.excludesFile ~/.gitignore_global
+```
+
+### 11.2. Trạng thái git lúc kiểm tra ban đầu (trước khi commit Web UI)
 
 ```text
  M crates/vieneu-cli/src/main.rs      # sửa nhỏ phần trợ giúp/banner
  M crates/vieneu-cli/src/server.rs    # thêm route GET / và /index.html phục vụ Web UI
 ?? crates/vieneu-cli/src/ui.html      # Web UI mới (chưa được git theo dõi)
- M .DS_Store, crates/.DS_Store        # file metadata macOS bị git theo dõi nhầm
 ```
 
-Gợi ý dọn dẹp khi commit:
-
-```bash
-git rm --cached .DS_Store crates/.DS_Store
-echo ".DS_Store" >> .gitignore
-git add crates/vieneu-cli/src/ui.html crates/vieneu-cli/src/server.rs crates/vieneu-cli/src/main.rs
-```
+Sau khi sửa mã nguồn, build lại rồi khởi động lại server:
 
 Sau khi sửa mã nguồn, build lại rồi khởi động lại server:
 
