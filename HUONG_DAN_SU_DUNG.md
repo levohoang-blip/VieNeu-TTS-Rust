@@ -34,6 +34,8 @@ VieNeu-TTS-Rust/
 ├── Cargo.lock
 ├── README.md                   # Tài liệu gốc đầy đủ của dự án
 ├── HUONG_DAN_SU_DUNG.md        # ← File hướng dẫn này
+├── serve.sh                    # Bật nhanh server (127.0.0.1:8080) — alias: vieneu-up
+├── stop.sh                     # Tắt nhanh server theo cổng — alias: vieneu-down
 ├── LICENSE                     # Apache-2.0
 ├── assets/
 │   └── voices_v3_turbo.json    # Danh mục 25 giọng đọc tiếng Việt 3 miền
@@ -242,6 +244,32 @@ Chỉ nhận các tuỳ chọn chung (mục 5.0). Dùng khi muốn một tiến 
 
 ## 6. Chạy HTTP API Server + Web UI (`serve`)
 
+### 6.0. Bật nhanh bằng 1 lệnh (script + alias)
+
+Đã tạo sẵn 2 script trong thư mục dự án: `serve.sh` (bật) và `stop.sh` (tắt):
+
+```bash
+./serve.sh                                   # bật server tại 127.0.0.1:8080 (Ctrl+C để tắt)
+./serve.sh --port 8081                       # đổi cổng
+./serve.sh --idle-timeout 0                  # giữ nóng model, không tự unload
+nohup ./serve.sh > vieneu-server.log 2>&1 &  # chạy nền
+
+./stop.sh                                    # tắt server ở cổng 8080
+./stop.sh 8081                               # tắt server ở cổng khác
+```
+
+Và alias đã thêm vào `~/.zshrc` (mở terminal mới, hoặc `source ~/.zshrc`, là dùng được ngay — từ bất kỳ thư mục nào):
+
+| Gõ | Tương đương | Tác dụng |
+| :--- | :--- | :--- |
+| `vieneu-up` | `~/Documents/VieNeu-TTS-Rust/serve.sh` | Bật server (foreground, Ctrl+C để tắt) |
+| `vieneu-down` | `~/Documents/VieNeu-TTS-Rust/stop.sh` | Tắt server ở cổng 8080 |
+| `vieneu-status` | `lsof -nP -iTCP:8080 -sTCP:LISTEN` | Xem server còn chạy không (OFF nếu tắt) |
+
+> Lưu ý: nếu bật nền bằng `nohup ... &`, tiến trình kế thừa `SIGINT = ignore` nên `stop.sh` sẽ tự chuyển sang `SIGTERM` để tắt (vẫn an toàn; server không giữ trạng thái nào). Bật foreground rồi `Ctrl+C` thì luôn là graceful shutdown.
+
+### 6.1. Lệnh `serve` đầy đủ
+
 ```bash
 # Mặc định: 127.0.0.1:8080, model base, tự unload model sau 20s nhàn rỗi
 ./target/release/vieneu serve
@@ -293,6 +321,12 @@ VieNeu-TTS-Rust HTTP API v0.1.1 sẵn sàng tại http://127.0.0.1:8080
 ### 7.1. Cách 1 — `Ctrl + C` tại terminal đang chạy server (khuyến nghị)
 
 Chuyển tới cửa sổ terminal đang chạy `./target/release/vieneu serve` và bấm **`Ctrl + C`**.
+
+Hoặc nhanh hơn — dùng script có sẵn (tự tìm PID theo cổng, gửi SIGINT, fallback SIGTERM/SIGKILL):
+
+```bash
+./stop.sh          # hoặc gõ alias: vieneu-down
+```
 
 Server dùng `with_graceful_shutdown(tokio::signal::ctrl_c())` nên sẽ tắt êm (đóng kết nối đang dở) và in:
 
@@ -615,7 +649,16 @@ lsof -ti tcp:8080 | xargs kill -INT        # dừng server cũ (nếu đang ch�
 # --- Đọc thử ---
 ./target/release/vieneu speak -v hai_dang -t "Xin chào!" -o out.wav && afplay out.wav
 
-# --- Chạy server ---
+# --- Bật/tắt nhanh (alias đã thêm vào ~/.zshrc) ---
+vieneu-up          # bật server 127.0.0.1:8080 (Ctrl+C để tắt)
+vieneu-down        # tắt server
+vieneu-status      # xem server còn chạy không
+
+# --- Hoặc dùng script trong thư mục dự án ---
+./serve.sh         # bật server
+./stop.sh          # tắt server
+
+# --- Hoặc gọi trực tiếp binary ---
 ./target/release/vieneu serve --host 127.0.0.1 --port 8080
 # Mở Web UI: http://127.0.0.1:8080/
 
